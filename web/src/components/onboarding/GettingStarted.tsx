@@ -12,7 +12,7 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { id: 'names', title: 'Nomes do casal', description: 'Como chamar cada um e a divisão da sobra (50/50 por padrão).', icon: HeartHandshake },
+  { id: 'names', title: 'Nomes do casal', description: 'Como chamar cada um e a divisão do Saldo Livre (50/50 por padrão).', icon: HeartHandshake },
   { id: 'income', title: 'Folha e receitas', description: 'Cole o holerite (CLT) e cadastre NFs PJ e outras entradas.', icon: Briefcase },
   { id: 'benefits', title: 'VA e VR', description: 'Uma carteira por benefício, com o crédito de todo mês.', icon: Ticket },
   { id: 'fixed', title: 'Contas fixas', description: 'Quem paga, se é do casal e o dia do vencimento.', icon: CalendarClock },

@@ -105,7 +105,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onMessage: (String) -> 
                 AppTextField("Cônjuge", spouseName, { spouseName = it.take(40) }, Modifier.weight(1f))
             }
             val pct = share.toIntOrNull() ?: 0
-            AppTextField("Parte de ${userName.ifBlank { "você" }} na sobra (%) — ${spouseName.ifBlank { "cônjuge" }} fica com ${100 - pct}%", share, { share = digits(it, 3) }, keyboard = KeyboardType.Number)
+            AppTextField("Parte de ${userName.ifBlank { "você" }} no Saldo Livre (%) — ${spouseName.ifBlank { "cônjuge" }} fica com ${100 - pct}%", share, { share = digits(it, 3) }, keyboard = KeyboardType.Number)
             AppTextField("Dia do mesversário de namoro", datingDay, { datingDay = digits(it, 2) }, keyboard = KeyboardType.Number)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppTextField("Casamento: dia", weddingDay, { weddingDay = digits(it, 2) }, Modifier.weight(1f), keyboard = KeyboardType.Number)

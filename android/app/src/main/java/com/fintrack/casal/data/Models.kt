@@ -9,8 +9,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CoupleSettings(
-    val userName: String = "Eu",
-    val spouseName: String = "Esposa",
+    val userName: String = "Kassia",
+    val spouseName: String = "Micaela",
     val userSharePercent: Int = 50,
     val datingDay: Int = 16,
     val weddingDay: Int = 29,

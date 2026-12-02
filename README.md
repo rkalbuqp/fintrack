@@ -72,14 +72,14 @@ o servidor grava no banco só o hash da senha, e o app entra com e-mail e senha.
 
 ## Regra do acerto via Pix
 
-1. **Entradas combinadas:** soma das receitas das duas pessoas no mês, incluindo as conjuntas.
-2. **Despesas conjuntas:** contas fixas, parcelas de cartão e gastos avulsos marcados como "do casal", pagos ou ainda pendentes.
-3. **Sobra líquida** = entradas − despesas conjuntas.
-4. **Parte de cada um** = sobra × proporção. O padrão é 50/50, ajustável em Configurações.
-5. **Ficou com** = entradas da pessoa − despesas conjuntas que ela pagou.
+1. **Entradas recebidas:** soma das receitas das duas pessoas no mês que já foram recebidas, incluindo as conjuntas.
+2. **Despesas pagas:** contas fixas pagas, parcelas de cartão e gastos avulsos do mês (conjuntos ou pessoais).
+3. **Saldo Livre** = entradas recebidas − despesas pagas.
+4. **Parte de cada um** = Saldo Livre × proporção. O padrão é 50/50, ajustável em Configurações.
+5. **Ficou com** = entradas recebidas da pessoa − despesas que ela pagou.
 6. **Pix:** quem ficou com mais do que a própria parte envia a diferença para a outra pessoa.
 
-Despesas **pessoais** e **VA/VR** ficam fora do acerto. O botão "Marcar Pix como feito" registra o acerto do mês. Se um lançamento
+**VA/VR** ficam fora do acerto. O botão "Marcar Pix como feito" registra o acerto do mês. Se um lançamento
 mudar depois disso, o app avisa que o registro ficou desatualizado.
 
 ## App Android nativo (`android/`)
@@ -177,7 +177,7 @@ android/           App Android nativo (Kotlin + Jetpack Compose)
 | GET | `/api/summary?month=AAAA-MM&scope=USER\|SPOUSE\|COUPLE` | KPIs do mês na visão escolhida |
 | GET | `/api/settlement?month=AAAA-MM` | Cálculo do acerto do casal (demonstrativo + Pix) |
 | POST / DELETE | `/api/settlements`, `/api/settlements/:month` | Registrar / desfazer o Pix do mês |
-| GET / PUT | `/api/settings` | Nomes do casal e divisão da sobra |
+| GET / PUT | `/api/settings` | Nomes do casal e divisão do Saldo Livre |
 | POST / PUT / DELETE | `/api/incomes[/:id]` | Receitas (`kind`, `owner`, `nfNumber`, `issueDate`). `DELETE ?fromMonth=` encerra recorrentes |
 | POST / PUT / DELETE | `/api/transactions[/:id]` | Gastos avulsos (Pix, débito, dinheiro; `paidBy`, `shared`) |
 | POST / PUT / DELETE | `/api/fixed-expenses[/:id]` | Contas fixas (`paidBy`, `shared`) |

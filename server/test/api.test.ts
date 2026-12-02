@@ -38,7 +38,7 @@ describe('API Fintrack', () => {
   test('começa vazio, com configuração padrão do casal', async () => {
     const s = await state();
     assert.equal(s.version, 4);
-    assert.deepEqual(s.settings, { userName: 'Eu', spouseName: 'Esposa', userSharePercent: 50, datingDay: 16, weddingDay: 29, weddingMonth: 7, weddingYear: null });
+    assert.deepEqual(s.settings, { userName: 'Kassia', spouseName: 'Micaela', userSharePercent: 50, datingDay: 16, weddingDay: 29, weddingMonth: 7, weddingYear: null });
     assert.equal(s.incomes.length + s.transactions.length + s.benefitWallets.length, 0);
   });
 
@@ -57,13 +57,13 @@ describe('API Fintrack', () => {
   test('receitas CLT e PJ/NF com titular', async () => {
     const { status, json } = await api('POST', '/api/incomes', {
       description: 'Consultoria', amount: 2500, kind: 'PJ_NF', owner: 'SPOUSE', category: 'freelance',
-      date: '2026-12-10', isRecurring: false, nfNumber: '1042', issueDate: '2026-11-25',
+      date: '2026-12-01', isRecurring: false, nfNumber: '1042', issueDate: '2026-11-25',
     });
     assert.equal(status, 201);
     assert.equal(json.nfNumber, '1042');
     assert.equal(json.issueDate, '2026-11-25');
-    await api('POST', '/api/incomes', { description: 'Salário', amount: 8000, kind: 'CLT', owner: 'USER', category: 'salary', date: '2026-12-05', isRecurring: true });
-    await api('POST', '/api/incomes', { description: 'Salário', amount: 4000, kind: 'CLT', owner: 'SPOUSE', category: 'salary', date: '2026-12-05', isRecurring: true });
+    await api('POST', '/api/incomes', { description: 'Salário', amount: 8000, kind: 'CLT', owner: 'USER', category: 'salary', date: '2026-12-01', isRecurring: true });
+    await api('POST', '/api/incomes', { description: 'Salário', amount: 4000, kind: 'CLT', owner: 'SPOUSE', category: 'salary', date: '2026-12-01', isRecurring: true });
     const summary = (await api('GET', '/api/summary?month=2026-12')).json;
     assert.deepEqual(summary.incomeByKind, { CLT: 12000, PJ_NF: 2500, OTHER: 0 });
   });
@@ -80,26 +80,27 @@ describe('API Fintrack', () => {
     assert.equal(bad.status, 404);
   });
 
-  test('acerto do casal: divisão por dois e Pix de quem ficou com mais', async () => {
-    // Entradas: Ana 8.000 · Carla 4.000 + 2.500 (NF) = 14.500
-    // Conjuntas: aluguel 3.000 (Ana) + mercado 600 (Carla) = 3.600 · pessoal 200 (Ana) fica fora
-    await api('POST', '/api/fixed-expenses', { name: 'Aluguel', amount: 3000, dueDay: 10, category: 'housing', autoRenew: true, paidBy: 'USER', shared: true, startMonth: '2026-12' });
+  test('acerto do casal: divide o Saldo Livre (receitas recebidas − despesas pagas)', async () => {
+    // Entradas recebidas: Ana 8.000 · Carla 4.000 + 2.500 (NF) = 14.500
+    // Despesas pagas: aluguel 3.000 (Ana) + mercado 600 (Carla) + academia 200 (Ana, pessoal) = 3.800
+    // Saldo Livre = 14.500 − 3.800 = 10.700 (5.350 para cada um)
+    await api('POST', '/api/fixed-expenses', { name: 'Aluguel', amount: 3000, dueDay: 10, category: 'housing', autoRenew: true, paidBy: 'USER', shared: true, startMonth: '2026-12', paidThisMonth: true });
     await api('POST', '/api/transactions', { description: 'Mercado', amount: 600, type: 'expense', paymentMethod: 'pix', date: '2026-12-02', category: 'groceries', paidBy: 'SPOUSE', shared: true });
     await api('POST', '/api/transactions', { description: 'Academia', amount: 200, type: 'expense', paymentMethod: 'debit', date: '2026-12-02', category: 'health', paidBy: 'USER', shared: false });
 
     const { json: st } = await api('GET', '/api/settlement?month=2026-12');
     assert.equal(st.totalIncome, 14500);
-    assert.equal(st.totalShared, 3600);
-    assert.equal(st.surplus, 10900); // cada um fica com 5.450
-    assert.equal(st.lines.USER.position, 5000); // 8.000 − 3.000
+    assert.equal(st.totalShared, 3800);
+    assert.equal(st.surplus, 10700); // cada um fica com 5.350
+    assert.equal(st.lines.USER.position, 4800); // 8.000 − (3.000 + 200)
     assert.equal(st.lines.SPOUSE.position, 5900); // 6.500 − 600
-    assert.deepEqual(st.transfer, { from: 'SPOUSE', to: 'USER', amount: 450 });
+    assert.deepEqual(st.transfer, { from: 'SPOUSE', to: 'USER', amount: 550 });
 
-    const { status, json: rec } = await api('POST', '/api/settlements', { month: '2026-12', fromPerson: 'SPOUSE', toPerson: 'USER', amount: 450 });
+    const { status, json: rec } = await api('POST', '/api/settlements', { month: '2026-12', fromPerson: 'SPOUSE', toPerson: 'USER', amount: 550 });
     assert.equal(status, 201);
-    assert.equal(rec.amount, 450);
+    assert.equal(rec.amount, 550);
     const again = (await api('GET', '/api/settlement?month=2026-12')).json;
-    assert.equal(again.recorded.amount, 450);
+    assert.equal(again.recorded.amount, 550);
     assert.equal(again.recordedOutdated, false);
   });
 
@@ -253,7 +254,7 @@ describe('API Fintrack', () => {
   });
 
   test('Oliver: datas do casal, festividades e histórico', async () => {
-    await api('PUT', '/api/settings', { userName: 'Eu', spouseName: 'Esposa', userSharePercent: 50, datingDay: 16, weddingDay: 29, weddingMonth: 7, weddingYear: 2024 });
+    await api('PUT', '/api/settings', { userName: 'Kassia', spouseName: 'Micaela', userSharePercent: 50, datingDay: 16, weddingDay: 29, weddingMonth: 7, weddingYear: 2024 });
     const xmas = (await api('GET', '/api/oliver?date=2026-12-16')).json;
     assert.equal(xmas.outfit, 'christmas');
     assert.equal(xmas.occasion.id, 'dating_monthly');
@@ -272,7 +273,7 @@ describe('API Fintrack', () => {
 
   test('acerto: centavo ímpar fecha igual dos dois lados', async () => {
     await api('DELETE', '/api/data');
-    await api('POST', '/api/incomes', { description: 'Salário', amount: 3934.23, kind: 'CLT', owner: 'USER', category: 'salary', date: '2026-12-05', isRecurring: false });
+    await api('POST', '/api/incomes', { description: 'Salário', amount: 3934.23, kind: 'CLT', owner: 'USER', category: 'salary', date: '2026-12-01', isRecurring: false });
     await api('POST', '/api/transactions', { description: 'Mercado', amount: 300, type: 'expense', paymentMethod: 'pix', date: '2026-12-02', category: 'groceries', paidBy: 'USER', shared: true });
     const st = (await api('GET', '/api/settlement?month=2026-12')).json;
     assert.equal(st.lines.USER.difference, -st.lines.SPOUSE.difference);

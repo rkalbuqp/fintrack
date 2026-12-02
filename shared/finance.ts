@@ -444,56 +444,63 @@ export function summarizeMonth(state: FinanceState, month: MonthKey, today: ISOD
 /* ------------------------------------------------------------------ */
 
 /**
- * Sem transferências antecipadas: soma as entradas dos dois, desconta as despesas
- * conjuntas do mês (pagas e comprometidas), divide a sobra conforme a proporção
- * configurada (50/50 por padrão) e compara com o que ficou com cada um.
- * Despesas pessoais e VA/VR não entram no acerto.
+ * O valor dividido pelo casal é o Saldo Livre do mês: receitas recebidas − todas as despesas
+ * pagas (contas fixas, gastos variáveis e parcelas do cartão), sejam conjuntas ou pessoais.
+ * O Saldo Livre é dividido conforme a proporção configurada (50/50 por padrão) e comparado com o
+ * que cada um efetivamente ficou (entradas recebidas − despesas que pagou). VA/VR não entram.
  */
 export function settlementForMonth(state: FinanceState, month: MonthKey, today: ISODate): SettlementSummary {
   const userShare = personShare(state, 'USER');
   const incomes = incomesForMonth(state, month, today);
+  const fixed = fixedExpensesForMonth(state, month, today);
+  const installments = installmentsForMonth(state, month);
   const txs = transactionsForMonth(state, month);
 
-  const incomeOf = (p: Person) =>
+  // Receitas recebidas por pessoa (inclusive conjuntas, rateadas depois).
+  const receivedOf = (p: Person) =>
     sum([
-      ...incomes.filter((i) => i.owner === p).map((i) => i.amount),
-      ...txs.filter((t) => isCashIncome(t) && t.paidBy === p).map((t) => t.amount),
+      ...incomes.filter((i) => i.received && i.owner === p).map((i) => i.amount),
+      ...txs.filter((t) => isCashIncome(t) && t.date <= today && t.paidBy === p).map((t) => t.amount),
     ]);
-  const jointIncome = sum(incomes.filter((i) => i.owner === 'JOINT').map((i) => i.amount));
+  const jointReceived = sum(incomes.filter((i) => i.received && i.owner === 'JOINT').map((i) => i.amount));
 
-  const fixedShared = fixedExpensesForMonth(state, month, today).filter((f) => f.shared);
-  const cardShared = installmentsForMonth(state, month).filter((i) => i.expense.shared);
-  const varShared = txs.filter((t) => isCashExpense(t) && t.shared);
+  // Todas as despesas do mês (conjuntas + pessoais), por categoria.
+  const fixedExp = fixed.filter((f) => f.status === 'paid');
+  const cardExp = installments;
+  const varExp = txs.filter(isCashExpense);
 
-  const sharedPaidBy = (p: Person) =>
-    sum([
-      ...fixedShared.filter((f) => f.paidBy === p).map((f) => f.amount),
-      ...cardShared.filter((i) => i.card.owner === p).map((i) => i.amount),
-      ...varShared.filter((t) => t.paidBy === p).map((t) => t.amount),
-    ]);
-
-  const sharedBreakdown = {
-    fixed: sum(fixedShared.map((f) => f.amount)),
-    cards: sum(cardShared.map((i) => i.amount)),
-    variable: sum(varShared.map((t) => t.amount)),
+  const expenseBreakdown = {
+    fixed: sum(fixedExp.map((f) => f.amount)),
+    cards: sum(cardExp.map((i) => i.amount)),
+    variable: sum(varExp.map((t) => t.amount)),
   };
-  const totalShared = roundMoney(sharedBreakdown.fixed + sharedBreakdown.cards + sharedBreakdown.variable);
-  const userIncome = incomeOf('USER');
-  const spouseIncome = incomeOf('SPOUSE');
-  const totalIncome = roundMoney(userIncome + spouseIncome + jointIncome);
-  const surplus = roundMoney(totalIncome - totalShared);
+  const totalExpenses = roundMoney(expenseBreakdown.fixed + expenseBreakdown.cards + expenseBreakdown.variable);
+
+  // Quanto cada pessoa pagou de despesa (qualquer uma, conjunta ou pessoal).
+  const paidBy = (p: Person) =>
+    sum([
+      ...fixedExp.filter((f) => f.paidBy === p).map((f) => f.amount),
+      ...cardExp.filter((i) => i.card.owner === p).map((i) => i.amount),
+      ...varExp.filter((t) => t.paidBy === p).map((t) => t.amount),
+    ]);
+
+  const userReceived = receivedOf('USER');
+  const spouseReceived = receivedOf('SPOUSE');
+  const totalReceived = roundMoney(userReceived + spouseReceived + jointReceived);
+  // Saldo Livre: o valor que o casal vai dividir.
+  const freeBalance = roundMoney(totalReceived - totalExpenses);
 
   // Arredonda a parte do usuário e dá o complemento exato à esposa (os centavos sempre fecham).
-  const userJoint = roundMoney(jointIncome * userShare);
-  const userTarget = roundMoney(surplus * userShare);
-  const line = (p: Person, income: number, joint: number, target: number) => {
-    const ownIncome = roundMoney(income + joint);
-    const sharedPaid = sharedPaidBy(p);
-    const position = roundMoney(ownIncome - sharedPaid);
-    return { person: p, income: ownIncome, sharedPaid, position, target, difference: roundMoney(position - target) };
+  const userJoint = roundMoney(jointReceived * userShare);
+  const userTarget = roundMoney(freeBalance * userShare);
+  const line = (p: Person, received: number, joint: number, target: number) => {
+    const ownReceived = roundMoney(received + joint);
+    const expensesPaid = paidBy(p);
+    const position = roundMoney(ownReceived - expensesPaid);
+    return { person: p, income: ownReceived, sharedPaid: expensesPaid, position, target, difference: roundMoney(position - target) };
   };
-  const user = line('USER', userIncome, userJoint, userTarget);
-  const spouse = line('SPOUSE', spouseIncome, roundMoney(jointIncome - userJoint), roundMoney(surplus - userTarget));
+  const user = line('USER', userReceived, userJoint, userTarget);
+  const spouse = line('SPOUSE', spouseReceived, roundMoney(jointReceived - userJoint), roundMoney(freeBalance - userTarget));
 
   const amount = Math.abs(user.difference);
   const transfer =
@@ -510,11 +517,11 @@ export function settlementForMonth(state: FinanceState, month: MonthKey, today: 
 
   return {
     month,
-    totalIncome,
-    jointIncome,
-    totalShared,
-    sharedBreakdown,
-    surplus,
+    totalIncome: totalReceived,
+    jointIncome: jointReceived,
+    totalShared: totalExpenses,
+    sharedBreakdown: expenseBreakdown,
+    surplus: freeBalance,
     userSharePercent: Math.round(userShare * 100),
     lines: { USER: user, SPOUSE: spouse },
     transfer,

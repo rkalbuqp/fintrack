@@ -97,7 +97,7 @@ fun CoupleScreen(vm: AppViewModel, padding: PaddingValues, showMessage: (String)
                         clipboard.setText(
                             AnnotatedString(
                                 "Acerto Fintrack — ${monthLabel(vm.month)}\n${name(t.from)} → ${name(t.to)}: ${formatBRL(t.amount)}\n" +
-                                    "Sobra do casal: ${formatBRL(s.surplus)} ($share% / ${100 - share}%)",
+                                    "Saldo Livre do casal: ${formatBRL(s.surplus)} ($share% / ${100 - share}%)",
                             ),
                         )
                         showMessage("Resumo copiado — é só colar na conversa ou na descrição do Pix")
@@ -112,22 +112,22 @@ fun CoupleScreen(vm: AppViewModel, padding: PaddingValues, showMessage: (String)
                 }
             } else {
                 Text("Tudo certo, ninguém deve nada 🤝", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Pastel.Ink)
-                Text("Cada um já ficou com a parte combinada da sobra ($share% / ${100 - share}%).", fontSize = 13.sp, color = Pastel.Muted)
+                Text("Cada um já ficou com a parte combinada do Saldo Livre ($share% / ${100 - share}%).", fontSize = 13.sp, color = Pastel.Muted)
             }
         }
 
         SectionTitle("Como chegamos nesse valor")
         SoftCard {
-            ValueLine("Entradas do casal", s.totalIncome)
+            ValueLine("Entradas recebidas do casal", s.totalIncome)
             if (s.jointIncome > 0) ValueLine("das quais conjuntas", s.jointIncome, muted = true)
-            ValueLine("Despesas do casal", -s.totalShared)
+            ValueLine("Despesas pagas no mês", -s.totalShared)
             ValueLine("contas fixas", -s.sharedBreakdown.fixed, muted = true)
             ValueLine("cartões", -s.sharedBreakdown.cards, muted = true)
             ValueLine("pix, débito e dinheiro", -s.sharedBreakdown.variable, muted = true)
             Divider()
-            ValueLine("Sobra a dividir", s.surplus, strong = true)
+            ValueLine("Saldo Livre a dividir", s.surplus, strong = true)
             Text(
-                "Gastos pessoais e VA/VR não entram no acerto. Ninguém adianta dinheiro: o Pix só acerta quem ficou com mais do que a sua parte.",
+                "VA/VR não entram. Ninguém adianta dinheiro: o Pix só acerta quem ficou com mais do que a sua parte do Saldo Livre.",
                 Modifier.padding(top = 8.dp), fontSize = 11.sp, color = Pastel.Muted,
             )
         }
@@ -157,9 +157,9 @@ fun CoupleScreen(vm: AppViewModel, padding: PaddingValues, showMessage: (String)
 private fun PersonCard(line: SettlementLine, name: String, pct: Int, modifier: Modifier) {
     SoftCard(modifier) {
         Text(name, fontWeight = FontWeight.Bold, color = Pastel.Ink)
-        Text("$pct% da sobra", fontSize = 11.sp, color = Pastel.Muted)
+        Text("$pct% do Saldo Livre", fontSize = 11.sp, color = Pastel.Muted)
         Small("entrou", line.income)
-        Small("pagou do casal", line.sharedPaid)
+        Small("pagou no mês", line.sharedPaid)
         Small("ficou com", line.position)
         Small("parte combinada", line.target)
         val diff = line.difference

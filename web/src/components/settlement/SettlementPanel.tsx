@@ -64,7 +64,7 @@ export function SettlementPanel({ settlement, people, onRecord, onUndo, onCopy, 
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-emerald-300/80">Pix de acerto</p>
                 <p className="mt-3 text-lg font-semibold text-slate-50">Ninguém deve nada neste mês</p>
-                <p className="mt-1 text-sm text-slate-400">Cada um já ficou exatamente com a sua parte da sobra.</p>
+                <p className="mt-1 text-sm text-slate-400">Cada um já ficou exatamente com a sua parte do Saldo Livre.</p>
               </div>
             )}
 
@@ -100,16 +100,16 @@ export function SettlementPanel({ settlement, people, onRecord, onUndo, onCopy, 
           {/* Demonstrativo */}
           <div className="space-y-3">
             <ol className="space-y-1.5 text-sm">
-              <Step n={1} label="Entradas combinadas" value={settlement.totalIncome}>
+              <Step n={1} label="Entradas recebidas" value={settlement.totalIncome}>
                 {formatBRL(lines.USER.income - settlement.jointIncome * (userPct / 100))} {people.name('USER')} ·{' '}
                 {formatBRL(lines.SPOUSE.income - settlement.jointIncome * (1 - userPct / 100))} {people.name('SPOUSE')}
                 {settlement.jointIncome > 0 && <> · {formatBRL(settlement.jointIncome)} conjunta</>}
               </Step>
-              <Step n={2} label="Despesas conjuntas (pagas + comprometidas)" value={-settlement.totalShared}>
+              <Step n={2} label="Despesas pagas no mês" value={-settlement.totalShared}>
                 fixas {formatBRL(settlement.sharedBreakdown.fixed)} · cartões {formatBRL(settlement.sharedBreakdown.cards)} · avulsas{' '}
                 {formatBRL(settlement.sharedBreakdown.variable)}
               </Step>
-              <Step n={3} label="Sobra líquida do casal" value={surplus} strong />
+              <Step n={3} label="Saldo Livre do casal" value={surplus} strong />
               <Step n={4} label={`Parte de cada um (${splitLabel})`} value={null}>
                 {formatBRL(lines.USER.target)} {people.name('USER')} · {formatBRL(lines.SPOUSE.target)} {people.name('SPOUSE')}
               </Step>
@@ -121,7 +121,7 @@ export function SettlementPanel({ settlement, people, onRecord, onUndo, onCopy, 
                   <tr>
                     <th className="px-3 py-2 text-left font-medium" />
                     <th className="px-3 py-2 text-right font-medium">Entradas</th>
-                    <th className="px-3 py-2 text-right font-medium">Pagou de conjuntas</th>
+                    <th className="px-3 py-2 text-right font-medium">Pagou no mês</th>
                     <th className="px-3 py-2 text-right font-medium">Ficou com</th>
                     <th className="px-3 py-2 text-right font-medium">Parte</th>
                     <th className="px-3 py-2 text-right font-medium">Diferença</th>
@@ -149,8 +149,7 @@ export function SettlementPanel({ settlement, people, onRecord, onUndo, onCopy, 
             </div>
             <p className="flex gap-1.5 text-[11px] leading-relaxed text-slate-500">
               <Info size={12} className="mt-0.5 shrink-0" />
-              Ninguém precisa transferir nada durante o mês. Cada um paga as contas conjuntas que quiser. Despesas pessoais, VA e VR ficam fora
-              do acerto.
+              Ninguém precisa transferir nada durante o mês. O acerto divide o Saldo Livre (receitas recebidas − despesas pagas) entre os dois. VA e VR ficam fora.
             </p>
           </div>
         </div>

@@ -45,7 +45,7 @@ export type CardBrand = 'visa' | 'mastercard' | 'elo' | 'amex';
 export interface CoupleSettings {
   userName: string;
   spouseName: string;
-  /** Parte do usuário na sobra do casal (0–100). 50 = divisão por dois. */
+  /** Parte do usuário no Saldo Livre do casal (0–100). 50 = divisão por dois. */
   userSharePercent: number;
   /** Dia do mês do aniversário de namoro (comemorado todo mês). */
   datingDay: number;
@@ -58,8 +58,8 @@ export interface CoupleSettings {
 }
 
 export const DEFAULT_SETTINGS: CoupleSettings = {
-  userName: 'Eu',
-  spouseName: 'Esposa',
+  userName: 'Kassia',
+  spouseName: 'Micaela',
   userSharePercent: 50,
   datingDay: 16,
   weddingDay: 29,
@@ -356,12 +356,13 @@ export interface MonthSummary {
 /** Uma linha do demonstrativo do acerto. */
 export interface SettlementPersonLine {
   person: Person;
+  /** Entradas recebidas por esta pessoa (inclui a parte dela nas receitas conjuntas). */
   income: number;
-  /** Despesas conjuntas que esta pessoa pagou/comprometeu. */
+  /** Todas as despesas que esta pessoa pagou no mês (conjuntas e pessoais). */
   sharedPaid: number;
-  /** Quanto ficou com ela: entradas − despesas conjuntas pagas. */
+  /** Quanto ficou com ela: entradas recebidas − despesas que pagou. */
   position: number;
-  /** A parte dela na sobra. */
+  /** A parte dela no Saldo Livre do mês. */
   target: number;
   /** position − target: > 0 deve enviar, < 0 deve receber. */
   difference: number;
@@ -369,10 +370,14 @@ export interface SettlementPersonLine {
 
 export interface SettlementSummary {
   month: MonthKey;
+  /** Total de receitas recebidas pelo casal no mês. */
   totalIncome: number;
+  /** Receitas conjuntas recebidas (já rateadas entre os dois). */
   jointIncome: number;
+  /** Total de despesas pagas no mês (fixas, variáveis e cartão). */
   totalShared: number;
   sharedBreakdown: { fixed: number; cards: number; variable: number };
+  /** Saldo Livre: receitas recebidas − despesas pagas. É o valor dividido pelo casal. */
   surplus: number;
   userSharePercent: number;
   lines: Record<Person, SettlementPersonLine>;

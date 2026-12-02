@@ -126,8 +126,8 @@ export const MIGRATIONS: Migration[] = [
 
       CREATE TABLE couple_settings (
         id                  INTEGER PRIMARY KEY CHECK (id = 1),
-        user_name           TEXT    NOT NULL DEFAULT 'Eu',
-        spouse_name         TEXT    NOT NULL DEFAULT 'Esposa',
+        user_name           TEXT    NOT NULL DEFAULT 'Kassia',
+        spouse_name         TEXT    NOT NULL DEFAULT 'Micaela',
         user_share_percent  INTEGER NOT NULL DEFAULT 50 CHECK (user_share_percent BETWEEN 0 AND 100)
       );
       INSERT INTO couple_settings (id) VALUES (1);

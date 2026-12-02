@@ -96,7 +96,7 @@ function CoupleSection({ settings, actions, notify }: Pick<SettingsPageProps, 's
   };
 
   return (
-    <Panel title="Casal" subtitle="Nomes e divisão da sobra no acerto" icon={HeartHandshake}>
+    <Panel title="Casal" subtitle="Nomes e divisão do Saldo Livre no acerto" icon={HeartHandshake}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Você">
@@ -108,9 +108,9 @@ function CoupleSection({ settings, actions, notify }: Pick<SettingsPageProps, 's
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-400">Divisão da sobra do casal</span>
+            <span className="font-medium text-slate-400">Divisão do Saldo Livre do casal</span>
             <span className="font-mono text-slate-300">
-              {userName || 'Você'} {share}% · {spouseName || 'Esposa'} {100 - share}%
+              {userName || 'Kassia'} {share}% · {spouseName || 'Micaela'} {100 - share}%
             </span>
           </div>
           <input
@@ -121,7 +121,7 @@ function CoupleSection({ settings, actions, notify }: Pick<SettingsPageProps, 's
             value={share}
             onChange={(e) => setShare(Number(e.target.value))}
             className="w-full accent-emerald-500"
-            aria-label="Percentual da sobra para você"
+            aria-label="Percentual do Saldo Livre para você"
           />
           <p className="text-xs text-slate-500">
             {share === 50 ? 'Divisão por dois (padrão).' : 'Divisão proporcional — útil quando as rendas são muito diferentes.'} Vale para o

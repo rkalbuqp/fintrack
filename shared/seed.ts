@@ -144,7 +144,7 @@ export function buildSeedState(): FinanceState {
 
   const state: FinanceState = {
     version: 4,
-    settings: { userName: 'Eu', spouseName: 'Esposa', userSharePercent: 50, datingDay: 16, weddingDay: 29, weddingMonth: 7, weddingYear: null },
+    settings: { userName: 'Kassia', spouseName: 'Micaela', userSharePercent: 50, datingDay: 16, weddingDay: 29, weddingMonth: 7, weddingYear: null },
     incomes,
     transactions,
     fixedExpenses,
