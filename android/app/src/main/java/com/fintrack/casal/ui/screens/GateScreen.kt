@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +36,6 @@ import com.fintrack.casal.ui.components.PrimaryButton
 import com.fintrack.casal.ui.components.SoftCard
 import com.fintrack.casal.ui.oliver.OliverAvatar
 import com.fintrack.casal.ui.theme.Pastel
-import kotlinx.coroutines.launch
 
 /** Primeiro uso ou sessão caída: o Oliver pede e-mail e senha. */
 @Composable
@@ -75,7 +73,6 @@ fun GateScreen(vm: AppViewModel, onMessage: (String) -> Unit) {
 /** E-mail, senha e, se precisar, o endereço do servidor. */
 @Composable
 private fun LoginForm(vm: AppViewModel, onMessage: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var url by remember { mutableStateOf(vm.serverUrl) }
@@ -103,12 +100,12 @@ private fun LoginForm(vm: AppViewModel, onMessage: (String) -> Unit) {
             return@PrimaryButton
         }
         entering = true
-        scope.launch {
-            vm.login(url, email, password).fold(
+        vm.login(url, email, password) { result ->
+            entering = false
+            result.fold(
                 onSuccess = { onMessage("Oi, ${it.name.ifBlank { it.email }}! 🌷") },
                 onFailure = { onMessage(it.message ?: "Não consegui entrar") },
             )
-            entering = false
         }
     }, enabled = !entering, icon = Icons.Rounded.Power)
 }

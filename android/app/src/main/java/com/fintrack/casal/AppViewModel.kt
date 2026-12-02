@@ -14,6 +14,7 @@ import com.fintrack.casal.data.Dashboard
 import com.fintrack.casal.data.FintrackApi
 import com.fintrack.casal.data.SessionUser
 import com.fintrack.casal.data.currentMonth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -73,6 +74,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 error = e.message
                 status = Status.Error
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = e.message
             status = Status.Error
@@ -82,20 +85,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Entra com e-mail e senha. Dando certo, guarda a sessão no aparelho e carrega o mês.
      * A conta define a pessoa deste celular (USER ou SPOUSE), usada como padrão nos lançamentos.
+     * Roda no viewModelScope para não ser cancelado quando a tela de login sair da composição.
      */
-    suspend fun login(url: String, email: String, password: String): Result<SessionUser> {
-        val clean = url.trim().trimEnd('/')
-        return try {
-            val response = FintrackApi(Connection(clean, "")).login(email.trim(), password)
-            val conn = Connection(clean, response.token, response.user.email.ifBlank { email.trim().lowercase() })
-            store.save(conn)
-            serverUrl = clean
-            me = response.user.person.ifBlank { "USER" }
-            store.savePerson(me)
-            connect(conn)
-            Result.success(response.user)
-        } catch (e: Exception) {
-            Result.failure(e)
+    fun login(url: String, email: String, password: String, onResult: (Result<SessionUser>) -> Unit) {
+        viewModelScope.launch {
+            val clean = url.trim().trimEnd('/')
+            val result = try {
+                val response = FintrackApi(Connection(clean, "")).login(email.trim(), password)
+                val conn = Connection(clean, response.token, response.user.email.ifBlank { email.trim().lowercase() })
+                store.save(conn)
+                serverUrl = clean
+                me = response.user.person.ifBlank { "USER" }
+                store.savePerson(me)
+                connect(conn)
+                Result.success(response.user)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            onResult(result)
         }
     }
 
@@ -105,6 +114,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 client?.logout()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Sem internet ainda assim sai: o token deixa de ser usado aqui.
             }
@@ -153,6 +164,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 dashboard = client.dashboard(month, scope)
                 if (status != Status.Ready) status = Status.Ready
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 messages.send(e.message ?: "Falha ao atualizar")
             } finally {
@@ -162,28 +175,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Executa uma gravação na API e recarrega o mês. [onDone] recebe true se deu certo.
+     * Executa uma gravação na API e recarrega o mês. [onDone] recebe true se a gravação deu certo
+     * (o recarregamento pode falhar sem invalidar o salvamento).
      * Erros viram mensagem na tela (snackbar).
      */
     fun mutate(success: String? = null, onDone: (Boolean) -> Unit = {}, work: suspend (FintrackApi) -> Unit) {
         val client = api ?: return
         viewModelScope.launch {
             busy = true
-            val ok = try {
+            val saved = try {
                 work(client)
-                dashboard = client.dashboard(month, scope)
-                success?.let { messages.send(it) }
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: ApiException) {
                 messages.send(e.message ?: "Não deu certo")
                 false
             } catch (e: Exception) {
                 messages.send(e.message ?: "Não deu certo")
                 false
-            } finally {
-                busy = false
             }
-            onDone(ok)
+            if (saved) {
+                // Recarrega o mês; se falhar, o dado já está salvo no servidor — só avisa.
+                try {
+                    dashboard = client.dashboard(month, scope)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Ignora: o salvamento já aconteceu.
+                }
+                success?.let { messages.send(it) }
+            }
+            busy = false
+            onDone(saved)
         }
     }
 
@@ -193,6 +217,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 onResult(work(client))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 messages.send(e.message ?: "Não deu certo")
             }
