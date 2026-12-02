@@ -81,15 +81,14 @@ import kotlin.math.abs
 
 @Composable
 fun SoftCard(modifier: Modifier = Modifier, tint: Color = Color.White, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(28.dp)
     Surface(
         modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = tint,
-        border = BorderStroke(1.dp, Pastel.Soft),
-        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, Pastel.Line),
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(Modifier.padding(18.dp), content = content)
     }
 }
 
@@ -182,8 +181,9 @@ fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 50.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Pastel.Orange, contentColor = Color.White),
+        shape = RoundedCornerShape(22.dp),
+        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Pastel.Orange, contentColor = Pastel.OnAccent, disabledContainerColor = Pastel.Soft, disabledContentColor = Pastel.Muted),
     ) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(18.dp))
@@ -199,9 +199,9 @@ fun SoftButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = if (danger) Pastel.Blush else Pastel.Soft,
+            containerColor = if (danger) Pastel.Blush else Pastel.Lavender,
             contentColor = if (danger) Pastel.Expense else Pastel.Ink,
         ),
     ) {
@@ -224,7 +224,14 @@ fun <T> Segmented(value: T, options: List<Pair<T, String>>, onChange: (T) -> Uni
                 selected = v == value,
                 onClick = { onChange(v) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                colors = SegmentedButtonDefaults.colors(activeContainerColor = Pastel.Peach, activeContentColor = Pastel.Ink, activeBorderColor = Pastel.Orange),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = Pastel.Blush,
+                    activeContentColor = Pastel.OnAccent,
+                    activeBorderColor = Pastel.Orange,
+                    inactiveContainerColor = Color.White,
+                    inactiveContentColor = Pastel.Muted,
+                    inactiveBorderColor = Pastel.Line,
+                ),
                 icon = {},
                 label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp) },
             )
@@ -243,7 +250,8 @@ fun <T> ChipChoice(value: T, options: List<Pair<T, String>>, onChange: (T) -> Un
                 onClick = { onChange(v) },
                 label = { Text(label) },
                 shape = RoundedCornerShape(14.dp),
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Pastel.Peach, selectedLabelColor = Pastel.Ink),
+                colors = FilterChipDefaults.filterChipColors(containerColor = Color.White, labelColor = Pastel.Muted, selectedContainerColor = Pastel.Blush, selectedLabelColor = Pastel.OnAccent),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = v == value, borderColor = Pastel.Line, selectedBorderColor = Pastel.Orange),
             )
         }
     }
@@ -251,10 +259,10 @@ fun <T> ChipChoice(value: T, options: List<Pair<T, String>>, onChange: (T) -> Un
 
 @Composable
 fun MonthBar(month: String, onChange: (String) -> Unit) {
-    Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(22.dp), color = Color.White, border = BorderStroke(1.dp, Pastel.Line), modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton(onClick = { onChange(addMonths(month, -1)) }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Mês anterior", tint = Pastel.Ink)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Mês anterior", tint = Pastel.OrangeDeep)
             }
             Column(
                 Modifier.clickable { onChange(currentMonth()) }.padding(vertical = 6.dp),
@@ -264,7 +272,7 @@ fun MonthBar(month: String, onChange: (String) -> Unit) {
                 if (month != currentMonth()) Text("toque para voltar a hoje", fontSize = 11.sp, color = Pastel.Muted)
             }
             IconButton(onClick = { onChange(addMonths(month, 1)) }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Próximo mês", tint = Pastel.Ink)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Próximo mês", tint = Pastel.OrangeDeep)
             }
         }
     }
@@ -291,8 +299,10 @@ fun FieldLabel(text: String) {
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = Color.White,
     unfocusedContainerColor = Color.White,
-    focusedBorderColor = Pastel.Orange,
+    focusedBorderColor = Pastel.OrangeDeep,
     unfocusedBorderColor = Pastel.Line,
+    focusedLabelColor = Pastel.OrangeDeep,
+    cursorColor = Pastel.OrangeDeep,
 )
 
 @Composable
@@ -401,7 +411,14 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, desc
             Switch(
                 checked = checked,
                 onCheckedChange = onChange,
-                colors = SwitchDefaults.colors(checkedTrackColor = Pastel.Orange, checkedThumbColor = Color.White),
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = Pastel.Orange,
+                    checkedThumbColor = Color.White,
+                    checkedBorderColor = Pastel.Orange,
+                    uncheckedTrackColor = Pastel.Soft,
+                    uncheckedThumbColor = Pastel.Muted.copy(alpha = 0.55f),
+                    uncheckedBorderColor = Pastel.Line,
+                ),
             )
         }
     }
@@ -423,7 +440,8 @@ fun CategoryPicker(options: List<Category>, value: String, onChange: (String) ->
                 label = { Text(c.label) },
                 leadingIcon = { Icon(c.icon, null, tint = c.color, modifier = Modifier.size(18.dp)) },
                 shape = RoundedCornerShape(14.dp),
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Pastel.Peach, selectedLabelColor = Pastel.Ink),
+                colors = FilterChipDefaults.filterChipColors(containerColor = Color.White, labelColor = Pastel.Muted, selectedContainerColor = Pastel.Blush, selectedLabelColor = Pastel.OnAccent),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = c.id == value, borderColor = Pastel.Line, selectedBorderColor = Pastel.Orange),
             )
         }
     }

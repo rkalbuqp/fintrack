@@ -34,7 +34,7 @@ fun GateScreen(vm: AppViewModel, onMessage: (String) -> Unit) {
         Column(Modifier.fillMaxSize().background(Pastel.Cream), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             OliverAvatar("calm_proud", "none", size = 160.dp)
             Spacer(Modifier.height(16.dp))
-            CircularProgressIndicator(color = Pastel.Orange)
+            CircularProgressIndicator(color = Pastel.OrangeDeep, trackColor = Pastel.Blush)
         }
         return
     }

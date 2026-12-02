@@ -17,13 +17,21 @@ android {
         versionName = "4.0.0"
     }
 
+    // Chave própria do app (fica no repositório privado): assim cada APK novo instala por cima do anterior.
+    signingConfigs {
+        create("fintrack") {
+            storeFile = file("fintrack.keystore")
+            storePassword = "fintrack-casal"
+            keyAlias = "fintrack"
+            keyPassword = "fintrack-casal"
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Para instalar direto no celular sem keystore própria. Para a Play Store, crie uma keystore de release.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fintrack")
         }
     }
     compileOptions {

@@ -103,7 +103,7 @@ fun HomeScreen(
         }
     }
 
-    TabScreen(vm, "Fintrack", "${d.settings.userName} & ${d.settings.spouseName}", padding, actions = {
+    TabScreen(vm, "Oi, ${if (vm.me == "SPOUSE") d.settings.spouseName else d.settings.userName}! 🌷", "Fintrack de ${d.settings.userName} & ${d.settings.spouseName}", padding, actions = {
         FilledIconButton(
             onClick = openSettings,
             shape = CircleShape,

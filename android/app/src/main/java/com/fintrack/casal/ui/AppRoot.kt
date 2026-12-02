@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -95,14 +96,14 @@ fun AppRoot(vm: AppViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (tab != null) {
-                FloatingActionButton(onClick = { entry = tab.fab }, containerColor = Pastel.Orange, contentColor = Color.White) {
+                FloatingActionButton(onClick = { entry = tab.fab }, containerColor = Pastel.Orange, contentColor = Pastel.OnAccent, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp)) {
                     Icon(Icons.Rounded.Add, "Novo lançamento")
                 }
             }
         },
         bottomBar = {
             if (tab != null) {
-                NavigationBar(containerColor = Color.White) {
+                NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
                     TABS.forEach { t ->
                         NavigationBarItem(
                             selected = t.route == route,
@@ -112,7 +113,7 @@ fun AppRoot(vm: AppViewModel) {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Pastel.OrangeDeep,
                                 selectedTextColor = Pastel.OrangeDeep,
-                                indicatorColor = Pastel.Peach,
+                                indicatorColor = Pastel.Blush,
                                 unselectedIconColor = Pastel.Muted,
                                 unselectedTextColor = Pastel.Muted,
                             ),

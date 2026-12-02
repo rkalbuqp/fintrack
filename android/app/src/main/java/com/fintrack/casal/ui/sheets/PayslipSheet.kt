@@ -277,7 +277,7 @@ private fun SmallField(
             focusedContainerColor = androidx.compose.ui.graphics.Color.White,
             unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
             unfocusedBorderColor = Pastel.Line,
-            focusedBorderColor = Pastel.Orange,
+            focusedBorderColor = Pastel.OrangeDeep,
         ),
         modifier = modifier,
     )

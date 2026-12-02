@@ -77,7 +77,7 @@ fun OliverHero(oliver: OliverState) {
 
 @Composable
 fun Kpi(label: String, tint: Color, hint: String, modifier: Modifier = Modifier, value: Double? = null, text: String? = null, signed: Boolean = false) {
-    Surface(modifier, shape = RoundedCornerShape(22.dp), color = tint, border = BorderStroke(1.dp, Pastel.Soft)) {
+    Surface(modifier, shape = RoundedCornerShape(26.dp), color = tint, border = BorderStroke(1.dp, Color.White)) {
         Column(Modifier.padding(14.dp)) {
             Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Pastel.Muted)
             if (text != null) {
@@ -113,7 +113,7 @@ fun CardVisual(card: CreditCard, ownerName: String, onClick: () -> Unit) {
     val over = card.limitAvailable < 0
     Box(
         Modifier.width(284.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(theme.from, theme.to)))
             .clickable(onClick = onClick)
             .padding(16.dp),

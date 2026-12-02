@@ -83,13 +83,21 @@ mudar depois disso, o app avisa que o registro ficou desatualizado.
 
 Kotlin 2.0 + Jetpack Compose + Material 3, OkHttp e kotlinx.serialization. `minSdk 26` (Android 8.0+).
 
-**Gerar o APK**
+**Instalar no celular (sem Android Studio)**
 
-1. Abra a pasta `android/` no **Android Studio** (Ladybug ou mais novo). Ele baixa o Gradle e o SDK sozinho.
-2. Rode no emulador com ▶︎, ou gere o instalável em **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
-3. Pelo terminal: `cd android && ./gradlew assembleRelease`. O APK sai em `app/build/outputs/apk/release/`.
-   Ele é assinado com a chave de debug, o que basta para instalar nos dois celulares. Para publicar na Play Store,
-   crie uma keystore própria.
+O GitHub gera o APK sozinho (`.github/workflows/android.yml`):
+
+1. A cada mudança na pasta `android/` enviada ao GitHub — ou em **Actions → App Android (APK) → Run workflow** —
+   o GitHub compila o app (leva uns 5–8 minutos).
+2. Quando terminar, abra **Releases** no repositório (pelo celular, logado no GitHub) e toque em `fintrack.apk`.
+3. O Android pede para permitir "instalar apps desta fonte" — permita para o navegador e toque em **Instalar**.
+4. As próximas versões instalam por cima, sem perder a conexão, porque todas são assinadas com a mesma chave
+   (`android/app/fintrack.keystore`, guardada no repositório privado).
+
+Com Android Studio: abra a pasta `android/` e use ▶︎ ou **Build → Build APK(s)**; pelo terminal,
+`cd android && ./gradlew assembleRelease`.
+
+Visual: tema pastel "algodão-doce" (creme, rosa, menta, lavanda) com a fonte Poppins (licença OFL, em `res/font`).
 
 **Os dois celulares com os mesmos dados**
 
