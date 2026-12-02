@@ -251,6 +251,26 @@ export const MIGRATIONS: Migration[] = [
       }
     }
   },
+
+  /* v4 — acesso do app por e-mail e senha (as contas ficam no banco, a senha só como hash) */
+  `
+  CREATE TABLE users (
+    id            TEXT PRIMARY KEY,
+    email         TEXT    NOT NULL UNIQUE,
+    name          TEXT    NOT NULL DEFAULT '',
+    person        TEXT    NOT NULL CHECK (person IN ('USER','SPOUSE')),
+    password_hash TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE sessions (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+    last_seen_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_sessions_user ON sessions(user_id);
+  `,
 ];
 
 export function openDatabase(file: string): DatabaseSync {

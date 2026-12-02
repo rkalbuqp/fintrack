@@ -53,7 +53,8 @@ docker run -p 3333:3333 -v fintrack-data:/data -e API_TOKEN=um-token-longo fintr
 ```
 
 O banco fica em `/data/fintrack.db`, que precisa estar no volume. Funciona em Fly.io, Railway, Render e similares, desde que
-você monte um volume em `/data`. Defina `API_TOKEN` e informe o mesmo token no app, em **Configurações → Conexão**.
+você monte um volume em `/data`. Defina as contas do app (`USER_EMAIL`/`USER_PASSWORD` e `SPOUSE_EMAIL`/`SPOUSE_PASSWORD`):
+o servidor grava no banco só o hash da senha, e o app entra com e-mail e senha. `API_TOKEN` continua valendo para o site.
 `GET /api/health` fica aberto para a checagem de saúde do provedor.
 
 ### Variáveis (`.env`, veja `.env.example`)
@@ -63,7 +64,9 @@ você monte um volume em `/data`. Defina `API_TOKEN` e informe o mesmo token no 
 | `PORT` | `3333` | Porta da API |
 | `HOST` | `127.0.0.1` | Use `0.0.0.0` em nuvem/rede **com** `API_TOKEN` |
 | `DATABASE_FILE` | `data/fintrack.db` | Caminho do banco SQLite |
-| `API_TOKEN` | — | Exige `Authorization: Bearer <token>` em `/api` |
+| `API_TOKEN` | — | Token fixo do site: exige `Authorization: Bearer <token>` em `/api` |
+| `USER_EMAIL` / `USER_PASSWORD` | — | Conta 1 do app (login por e-mail e senha); `USER_NAME` é opcional |
+| `SPOUSE_EMAIL` / `SPOUSE_PASSWORD` | — | Conta 2 do app; `SPOUSE_NAME` é opcional |
 | `CORS_ORIGIN` | — | Origens liberadas (separadas por vírgula) quando o site fica em outro domínio |
 | `VITE_API_URL` / `VITE_API_TOKEN` | — | Endereço/token embutidos no build do site (também configuráveis na tela) |
 
@@ -103,10 +106,12 @@ Visual: tema pastel "algodão-doce" (creme, rosa, menta, lavanda) com a fonte Po
 
 Os dados ficam no SQLite do servidor, não no celular. Para os dois aparelhos verem tudo igual:
 
-- Publique a API na nuvem (Docker, veja abaixo) com HTTPS e um `API_TOKEN` no `.env`.
-- Nos dois celulares, informe o mesmo endereço e o mesmo token na primeira abertura.
-- Em **Ajustes → Quem usa este celular**, cada uma escolhe o próprio nome. Isso define quem paga por padrão nos
-  lançamentos feitos naquele aparelho.
+- Publique a API na nuvem (Docker, veja abaixo) com HTTPS e com as duas contas (`USER_EMAIL`/`USER_PASSWORD` e
+  `SPOUSE_EMAIL`/`SPOUSE_PASSWORD`).
+- Na primeira abertura, cada celular entra com o seu e-mail e a sua senha (o endereço do servidor já vem preenchido em
+  `DEFAULT_API_URL`, em `data/Api.kt`).
+- A conta define a pessoa daquele aparelho, que é quem paga por padrão nos lançamentos feitos nele.
+- Em **Ajustes → Conta** dá para ver o e-mail que entrou e **Sair** (troca de conta sem desinstalar).
 
 Para testar antes do deploy:
 

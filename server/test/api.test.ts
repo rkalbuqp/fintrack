@@ -303,3 +303,84 @@ describe('API Fintrack', () => {
     assert.equal((await api('PATCH', '/api/incomes/x')).status, 405);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Entrada do app por e-mail e senha                                    */
+/* ------------------------------------------------------------------ */
+
+describe('login do app', () => {
+  const SENHA = 'senha-de-teste-123';
+  let app: Server;
+  let appBase = '';
+  let db: DatabaseSync;
+
+  const call = async (method: string, path: string, body?: unknown, token?: string) => {
+    const res = await fetch(appBase + path, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { status: res.status, json: text ? JSON.parse(text) : undefined };
+  };
+
+  before(async () => {
+    db = openDatabase(':memory:');
+    const repo = createRepository(db);
+    repo.upsertUser({ email: 'ela@exemplo.com', password: SENHA, person: 'SPOUSE', name: 'Micaela' });
+    repo.upsertUser({ email: 'ele@exemplo.com', password: SENHA, person: 'USER', name: 'Rafael' });
+    app = createServer(createApp(repo));
+    await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+    appBase = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  });
+  after(() => app.close());
+
+  test('com contas cadastradas, os dados ficam fechados sem sessão', async () => {
+    assert.equal((await call('GET', '/api/state')).status, 401);
+    assert.equal((await call('GET', '/api/dashboard?month=2026-12')).status, 401);
+  });
+
+  test('senha errada não entra', async () => {
+    const { status, json } = await call('POST', '/api/auth/login', { email: 'ele@exemplo.com', password: 'chute' });
+    assert.equal(status, 401);
+    assert.match(json.error, /não conferem/);
+  });
+
+  test('e-mail não cadastrado não entra', async () => {
+    assert.equal((await call('POST', '/api/auth/login', { email: 'outro@exemplo.com', password: SENHA })).status, 401);
+  });
+
+  test('cada um entra com o seu e-mail e vê os dados do casal', async () => {
+    const ela = await call('POST', '/api/auth/login', { email: 'ELA@exemplo.com', password: SENHA });
+    assert.equal(ela.status, 200);
+    assert.equal(ela.json.user.person, 'SPOUSE');
+    assert.equal(ela.json.token.length, 64);
+    assert.equal((await call('GET', '/api/auth/me', undefined, ela.json.token)).json.email, 'ela@exemplo.com');
+    assert.equal((await call('GET', '/api/state', undefined, ela.json.token)).status, 200);
+    assert.equal((await call('GET', '/api/dashboard?month=2026-12&scope=SPOUSE', undefined, ela.json.token)).status, 200);
+  });
+
+  test('sair derruba a sessão', async () => {
+    const { json } = await call('POST', '/api/auth/login', { email: 'ele@exemplo.com', password: SENHA });
+    assert.equal((await call('POST', '/api/auth/logout', {}, json.token)).status, 200);
+    assert.equal((await call('GET', '/api/state', undefined, json.token)).status, 401);
+  });
+
+  test('trocar a senha no servidor derruba as sessões antigas', async () => {
+    const repo = createRepository(db);
+    const { json } = await call('POST', '/api/auth/login', { email: 'ele@exemplo.com', password: SENHA });
+    repo.upsertUser({ email: 'ele@exemplo.com', password: 'outra-senha-456', person: 'USER', name: 'Rafael' });
+    assert.equal((await call('GET', '/api/state', undefined, json.token)).status, 401);
+    assert.equal((await call('POST', '/api/auth/login', { email: 'ele@exemplo.com', password: 'outra-senha-456' })).status, 200);
+  });
+
+  test('o banco guarda só o hash, nunca a senha', () => {
+    const row = db.prepare('SELECT password_hash FROM users WHERE email = ?').get('ela@exemplo.com') as { password_hash: string };
+    assert.ok(row.password_hash.startsWith('scrypt$'));
+    assert.ok(!row.password_hash.includes(SENHA));
+    assert.ok((db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n >= 1);
+  });
+});

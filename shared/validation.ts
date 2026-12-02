@@ -272,6 +272,24 @@ export function parseSettlement(raw: unknown): SettlementInput {
   return c.done({ month: c.month('month'), fromPerson, toPerson, amount: c.money('amount'), note: c.optText('note', 200) });
 }
 
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Credenciais do app: a senha vem em texto puro e vira hash no banco. */
+export function parseLogin(raw: unknown): LoginInput {
+  const c = new Checker(asBody(raw));
+  const email = c.text('email', 120).toLowerCase();
+  if (email && !EMAIL_RE.test(email)) c.errors.email = 'e-mail inválido';
+  const password = typeof c.body.password === 'string' ? c.body.password : '';
+  if (!password) c.errors.password = 'informe a senha';
+  else if (password.length > 100) c.errors.password = 'máximo de 100 caracteres';
+  return c.done({ email, password });
+}
+
 export function parseSettings(raw: unknown): CoupleSettings {
   const c = new Checker(asBody(raw));
   const weddingYear = c.body.weddingYear;

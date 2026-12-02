@@ -30,6 +30,7 @@ import type {
   TransactionInput,
 } from '../../shared/types.ts';
 import { inTransaction } from './db.ts';
+import { hashPassword, newSessionToken, verifyPassword } from './auth.ts';
 
 const toCents = (reais: number) => Math.round(reais * 100);
 const toReais = (cents: number) => cents / 100;
@@ -42,6 +43,14 @@ export class NotFoundError extends Error {
   constructor(entity: string) {
     super(`${entity} não encontrado(a)`);
   }
+}
+
+/** Conta usada para entrar no app (a senha fica no banco só como hash). */
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  person: 'USER' | 'SPOUSE';
 }
 
 /* ------------------------------------------------------------------ */
@@ -289,6 +298,73 @@ export function createRepository(db: DatabaseSync) {
       input.userName, input.spouseName, input.userSharePercent, input.datingDay, input.weddingDay, input.weddingMonth, input.weddingYear ?? null,
     );
     return getSettings();
+  }
+
+  /* ---------- contas de acesso do app ---------- */
+
+  const mapUser = (r: Row): AuthUser => ({
+    id: r.id as string,
+    email: r.email as string,
+    name: r.name as string,
+    person: r.person as AuthUser['person'],
+  });
+
+  const userById = (id: string) => mapUser(one('SELECT * FROM users WHERE id = ?', id) as Row);
+
+  /**
+   * Cria ou atualiza a conta a partir das variáveis do servidor. Trocar a senha
+   * na variável e reiniciar derruba as sessões antigas daquele usuário.
+   */
+  function upsertUser(input: { email: string; password: string; person: AuthUser['person']; name?: string }): AuthUser {
+    const email = input.email.trim().toLowerCase();
+    const name = input.name?.trim() ?? '';
+    const existing = one('SELECT * FROM users WHERE email = ?', email);
+    if (!existing) {
+      const id = newId('user');
+      run(
+        'INSERT INTO users (id, email, name, person, password_hash) VALUES (?, ?, ?, ?, ?)',
+        id, email, name, input.person, hashPassword(input.password),
+      );
+      return userById(id);
+    }
+    const id = existing.id as string;
+    if (!verifyPassword(input.password, existing.password_hash as string)) {
+      run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(input.password), id);
+      run('DELETE FROM sessions WHERE user_id = ?', id);
+    }
+    if (name && name !== existing.name) run('UPDATE users SET name = ? WHERE id = ?', name, id);
+    if (input.person !== existing.person) run('UPDATE users SET person = ? WHERE id = ?', input.person, id);
+    return userById(id);
+  }
+
+  function countUsers(): number {
+    return (one('SELECT COUNT(*) AS n FROM users') as Row).n as number;
+  }
+
+  /** Confere e-mail e senha; null quando não conferem. */
+  function loginUser(email: string, password: string): AuthUser | null {
+    const row = one('SELECT * FROM users WHERE email = ?', email.trim().toLowerCase());
+    if (!row || !verifyPassword(password, row.password_hash as string)) return null;
+    return mapUser(row);
+  }
+
+  function createSession(userId: string): string {
+    const token = newSessionToken();
+    run('INSERT INTO sessions (id, user_id) VALUES (?, ?)', token, userId);
+    return token;
+  }
+
+  /** Conta dona da sessão (null quando o token não vale mais). */
+  function sessionUser(token: string): AuthUser | null {
+    if (!token) return null;
+    const row = one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?', token);
+    if (!row) return null;
+    run(`UPDATE sessions SET last_seen_at = datetime('now') WHERE id = ?`, token);
+    return mapUser(row);
+  }
+
+  function removeSession(token: string) {
+    run('DELETE FROM sessions WHERE id = ?', token);
   }
 
   /* ---------- folha de pagamento ---------- */
@@ -698,6 +774,12 @@ export function createRepository(db: DatabaseSync) {
     removeBenefitTx: remover('benefit_transactions', getBenefitTx),
     recordSettlement,
     removeSettlement,
+    upsertUser,
+    countUsers,
+    loginUser,
+    createSession,
+    sessionUser,
+    removeSession,
     clearAll,
     importState,
     stats,

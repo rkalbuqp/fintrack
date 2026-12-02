@@ -9,9 +9,10 @@ import androidx.lifecycle.viewModelScope
 import com.fintrack.casal.data.ApiException
 import com.fintrack.casal.data.Connection
 import com.fintrack.casal.data.ConnectionStore
+import com.fintrack.casal.data.DEFAULT_API_URL
 import com.fintrack.casal.data.Dashboard
 import com.fintrack.casal.data.FintrackApi
-import com.fintrack.casal.data.ServerInfo
+import com.fintrack.casal.data.SessionUser
 import com.fintrack.casal.data.currentMonth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -31,9 +32,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var refreshing by mutableStateOf(false); private set
     var dashboard by mutableStateOf<Dashboard?>(null); private set
     var connection by mutableStateOf<Connection?>(null); private set
+    /** Endereço do servidor, pré-preenchido na tela de entrada. */
+    var serverUrl by mutableStateOf(DEFAULT_API_URL); private set
     var month by mutableStateOf(currentMonth()); private set
     var scope by mutableStateOf("COUPLE"); private set
-    /** Quem usa este celular: "USER" ou "SPOUSE". */
+    /** Quem está usando este celular: "USER" ou "SPOUSE" (vem da conta que entrou). */
     var me by mutableStateOf("USER"); private set
     var busy by mutableStateOf(false); private set
 
@@ -43,6 +46,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             me = store.loadPerson()
+            store.loadUrl().takeIf { it.isNotBlank() }?.let { serverUrl = it }
             val conn = store.load()
             if (conn == null) status = Status.NeedsSetup else connect(conn)
         }
@@ -56,22 +60,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             dashboard = api!!.dashboard(month, scope)
             error = null
             status = Status.Ready
+        } catch (e: ApiException) {
+            if (e.status == 401) {
+                // Sessão expirada (ou senha trocada no servidor): volta para a tela de entrada.
+                store.clearSession()
+                api = null
+                connection = null
+                serverUrl = conn.url
+                status = Status.NeedsSetup
+                messages.send("Sua sessão expirou. Entre de novo.")
+            } else {
+                error = e.message
+                status = Status.Error
+            }
         } catch (e: Exception) {
             error = e.message
             status = Status.Error
         }
     }
 
-    /** Testa a conexão e, se der certo, salva e carrega. */
-    suspend fun testAndSave(url: String, token: String): Result<ServerInfo> {
-        val conn = Connection(url.trim().trimEnd('/'), token.trim())
+    /**
+     * Entra com e-mail e senha. Dando certo, guarda a sessão no aparelho e carrega o mês.
+     * A conta define a pessoa deste celular (USER ou SPOUSE), usada como padrão nos lançamentos.
+     */
+    suspend fun login(url: String, email: String, password: String): Result<SessionUser> {
+        val clean = url.trim().trimEnd('/')
         return try {
-            val info = FintrackApi(conn).info()
+            val response = FintrackApi(Connection(clean, "")).login(email.trim(), password)
+            val conn = Connection(clean, response.token, response.user.email.ifBlank { email.trim().lowercase() })
             store.save(conn)
+            serverUrl = clean
+            me = response.user.person.ifBlank { "USER" }
+            store.savePerson(me)
             connect(conn)
-            Result.success(info)
+            Result.success(response.user)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /** Sai da conta neste celular (e encerra a sessão no servidor). */
+    fun logout() {
+        val client = api
+        viewModelScope.launch {
+            try {
+                client?.logout()
+            } catch (_: Exception) {
+                // Sem internet ainda assim sai: o token deixa de ser usado aqui.
+            }
+            store.clearSession()
+            loadJob?.cancel()
+            api = null
+            dashboard = null
+            connection = null
+            error = null
+            status = Status.NeedsSetup
         }
     }
 
@@ -88,11 +131,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun changeScope(s: String) {
         scope = s
         reload()
-    }
-
-    fun changeMe(person: String) {
-        me = person
-        viewModelScope.launch { store.savePerson(person) }
     }
 
     private fun reload() {

@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Power
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,48 +43,13 @@ import com.fintrack.casal.ui.components.ChipChoice
 import com.fintrack.casal.ui.components.FieldLabel
 import com.fintrack.casal.ui.components.PrimaryButton
 import com.fintrack.casal.ui.components.SectionTitle
-import com.fintrack.casal.ui.components.Segmented
+import com.fintrack.casal.ui.components.SoftButton
 import com.fintrack.casal.ui.components.SoftCard
 import com.fintrack.casal.ui.oliver.MOOD_LABEL
 import com.fintrack.casal.ui.oliver.OUTFIT_LABEL
 import com.fintrack.casal.ui.oliver.OliverAvatar
 import com.fintrack.casal.ui.oliver.festiveRes
 import com.fintrack.casal.ui.theme.Pastel
-import kotlinx.coroutines.launch
-
-/** Endereço da API + token. Usado no primeiro acesso e em Ajustes. */
-@Composable
-fun ConnectionForm(vm: AppViewModel, onMessage: (String) -> Unit, onConnected: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf(vm.connection?.url ?: "") }
-    var token by remember { mutableStateOf(vm.connection?.token ?: "") }
-    var testing by remember { mutableStateOf(false) }
-    AppTextField("Endereço da API", url, { url = it }, placeholder = "https://fintrack.seudominio.com", keyboard = KeyboardType.Uri)
-    AppTextField("Token (API_TOKEN do .env)", token, { token = it }, keyboard = KeyboardType.Password, visualPassword = true)
-    Text(
-        "Use o mesmo endereço e token nos dois celulares: os dados ficam no servidor e os dois veem tudo igual. " +
-            "No emulador, a API do seu computador fica em http://10.0.2.2:3333.",
-        Modifier.padding(bottom = 12.dp), fontSize = 12.sp, color = Pastel.Muted,
-    )
-    PrimaryButton(if (testing) "Testando…" else "Testar e salvar", {
-        val clean = url.trim().trimEnd('/')
-        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
-            onMessage("Use um endereço que comece com http:// ou https://")
-            return@PrimaryButton
-        }
-        testing = true
-        scope.launch {
-            vm.testAndSave(clean, token).fold(
-                onSuccess = {
-                    onMessage("Conectado ✓ (banco v${it.schemaVersion}${if (it.authRequired) ", com token" else ""})")
-                    onConnected()
-                },
-                onFailure = { onMessage("Não conectou: ${it.message}") },
-            )
-            testing = false
-        }
-    }, enabled = !testing, icon = Icons.Rounded.Power)
-}
 
 @Composable
 fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onMessage: (String) -> Unit) {
@@ -114,14 +78,25 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onMessage: (String) -> 
             Text("Ajustes", style = MaterialTheme.typography.headlineMedium)
         }
 
-        SectionTitle("Quem usa este celular")
+        SectionTitle("Conta")
         SoftCard {
-            Segmented(vm.me, listOf("USER" to current.userName, "SPOUSE" to current.spouseName), vm::changeMe)
-            Text("Define quem paga por padrão nos lançamentos feitos aqui.", Modifier.padding(top = 8.dp), fontSize = 12.sp, color = Pastel.Muted)
+            Text(vm.connection?.email.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Cada celular entra com a sua própria conta; os dados do casal são os mesmos. " +
+                    "A conta também define quem paga por padrão nos lançamentos feitos aqui.",
+                Modifier.padding(top = 6.dp, bottom = 12.dp), fontSize = 12.sp, color = Pastel.Muted,
+            )
+            SoftButton("Sair", vm::logout, danger = true, icon = Icons.AutoMirrored.Rounded.Logout)
         }
 
         SectionTitle("Servidor")
-        SoftCard { ConnectionForm(vm, onMessage) }
+        SoftCard {
+            Text(vm.connection?.url.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Para trocar de servidor, saia da conta e informe o novo endereço na tela de entrada.",
+                Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Pastel.Muted,
+            )
+        }
 
         SectionTitle("O casal")
         SoftCard {

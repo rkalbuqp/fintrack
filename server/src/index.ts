@@ -21,6 +21,27 @@ if (HOST !== '127.0.0.1' && HOST !== 'localhost' && !API_TOKEN) {
 
 const db = openDatabase(DB_FILE);
 const repo = createRepository(db);
+
+/**
+ * Contas do app, criadas/atualizadas no primeiro boot a partir das variáveis.
+ * A senha em texto puro existe só aqui (variável de ambiente); no banco fica o hash.
+ * Trocar a senha na variável e reiniciar já invalida as sessões antigas.
+ */
+const ACCOUNTS = [
+  { person: 'USER' as const, email: process.env.USER_EMAIL, password: process.env.USER_PASSWORD, name: process.env.USER_NAME },
+  { person: 'SPOUSE' as const, email: process.env.SPOUSE_EMAIL, password: process.env.SPOUSE_PASSWORD, name: process.env.SPOUSE_NAME },
+];
+
+for (const account of ACCOUNTS) {
+  if (!account.email || !account.password) continue;
+  const user = repo.upsertUser({ email: account.email, password: account.password, person: account.person, name: account.name });
+  console.log(`Conta do app: ${user.email} (${user.person})`);
+}
+
+if (repo.countUsers() === 0) {
+  console.warn('⚠️  Nenhuma conta cadastrada: o app não consegue entrar. Defina USER_EMAIL e USER_PASSWORD (e SPOUSE_EMAIL/SPOUSE_PASSWORD).');
+}
+
 const handler = createApp(repo, {
   apiToken: API_TOKEN,
   corsOrigins: CORS_ORIGINS,

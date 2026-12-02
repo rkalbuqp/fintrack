@@ -17,8 +17,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Endereço da API Node.js + SQLite e o token (API_TOKEN do .env), guardados no aparelho. */
-data class Connection(val url: String, val token: String)
+/** Endereço do servidor público do Fintrack (dá para trocar em Ajustes). */
+const val DEFAULT_API_URL = "https://fintrack-production-da268b38.up.railway.app"
+
+/**
+ * Endereço da API Node.js + SQLite e o token da sessão guardados no aparelho.
+ * O token vem do login (e-mail e senha) e vale só para este celular.
+ */
+data class Connection(val url: String, val token: String, val email: String = "")
 
 class ApiException(val status: Int, message: String) : Exception(message)
 
@@ -52,20 +58,27 @@ class FintrackApi(private val connection: Connection) {
         response.use { res ->
             val text = res.body?.string().orEmpty()
             if (!res.isSuccessful) {
-                if (res.code == 401) throw ApiException(401, "Token inválido. Confira em Ajustes.")
-                throw ApiException(res.code, errorMessage(res.code, text))
+                // O servidor responde em português ("E-mail ou senha não conferem", campos inválidos…).
+                serverMessage(text)?.let { throw ApiException(res.code, it) }
+                if (res.code == 401) throw ApiException(401, "A sessão expirou. Entre de novo.")
+                throw ApiException(res.code, "Erro ${res.code}")
             }
             AppJson.decodeFromString(out, text.ifBlank { "{}" })
         }
     }
 
-    private fun errorMessage(code: Int, text: String): String = try {
+    /** Mensagem de erro que o servidor mandou (null quando não deu para ler a resposta). */
+    private fun serverMessage(text: String): String? = try {
         val obj = AppJson.parseToJsonElement(text).jsonObject
-        val error = obj["error"]?.jsonPrimitive?.contentOrNull ?: "Erro $code"
+        val error = obj["error"]?.jsonPrimitive?.contentOrNull
         val fields = (obj["fields"] as? JsonObject)?.entries?.joinToString("; ") { (k, v) -> "$k: ${v.jsonPrimitive.contentOrNull}" }
-        if (fields.isNullOrBlank()) error else "$error ($fields)"
+        when {
+            error.isNullOrBlank() -> null
+            fields.isNullOrBlank() -> error
+            else -> "$error ($fields)"
+        }
     } catch (_: Exception) {
-        "Erro $code"
+        null
     }
 
     private suspend inline fun <reified T> get(path: String): T = call("GET", path, null, serializer<T>())
@@ -77,7 +90,10 @@ class FintrackApi(private val connection: Connection) {
     private fun idPath(base: String, id: String?) = if (id == null) base else "$base/${enc(id)}"
     private fun verb(id: String?) = if (id == null) "POST" else "PUT"
 
-    suspend fun info(): ServerInfo = get("/info")
+    /** Entrada do app: devolve o token da sessão e quem entrou. */
+    suspend fun login(email: String, password: String): LoginResponse = send("POST", "/auth/login", LoginRequest(email, password))
+    suspend fun logout() = delete("/auth/logout")
+
     suspend fun dashboard(month: String, scope: String): Dashboard = get("/dashboard?month=$month&scope=$scope")
     suspend fun installments(expenseId: String): List<CardInstallment> = get("/card-expenses/${enc(expenseId)}/installments")
 

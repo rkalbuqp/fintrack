@@ -312,8 +312,17 @@ data class Dashboard(
     val oliver: OliverState = OliverState(),
 )
 
+/* ------------------------------- Login do app ------------------------------- */
+
 @Serializable
-data class ServerInfo(val authRequired: Boolean = false, val schemaVersion: Int = 0, val node: String = "")
+data class LoginRequest(val email: String, val password: String)
+
+/** Conta que entrou: a pessoa (USER ou SPOUSE) define quem paga por padrão neste celular. */
+@Serializable
+data class SessionUser(val email: String = "", val person: String = "USER", val name: String = "")
+
+@Serializable
+data class LoginResponse(val token: String, val user: SessionUser = SessionUser())
 
 @Serializable
 data class ParsedPayslip(val draft: Payslip, val warnings: List<String> = emptyList())

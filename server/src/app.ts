@@ -17,13 +17,14 @@ import {
   parseFixedExpense,
   parseIncome,
   parseInstallmentPatch,
+  parseLogin,
   parseMonth,
   parsePayslip,
   parseSettings,
   parseSettlement,
   parseTransaction,
 } from '../../shared/validation.ts';
-import { NotFoundError, type Repository } from './repository.ts';
+import { NotFoundError, type AuthUser, type Repository } from './repository.ts';
 
 /* ------------------------------------------------------------------ */
 /* Roteador mínimo                                                      */
@@ -33,6 +34,10 @@ interface Ctx {
   params: Record<string, string>;
   query: URLSearchParams;
   body: unknown;
+  /** Conta da sessão enviada pelo app (login por e-mail e senha). */
+  user?: AuthUser;
+  /** Token que autenticou esta requisição (sessão ou API_TOKEN). */
+  token?: string;
 }
 type Handler = (ctx: Ctx) => unknown;
 interface Route {
@@ -151,9 +156,31 @@ export function createApp(repo: Repository, options: AppOptions = {}) {
     node: process.version,
     database: options.info?.databaseFile ?? null,
     startedAt: options.info?.startedAt ?? null,
-    authRequired: Boolean(options.apiToken),
+    authRequired: Boolean(options.apiToken) || repo.countUsers() > 0,
     ...repo.stats(),
   }));
+
+  /* ---------- entrada do app: e-mail e senha ---------- */
+
+  const publicUser = (u: AuthUser) => ({ email: u.email, person: u.person, name: u.name });
+
+  on('POST', '/api/auth/login', ({ body }) => {
+    const { email, password } = parseLogin(body);
+    if (repo.countUsers() === 0) {
+      throw new HttpError(503, 'O servidor ainda não tem contas. Configure USER_EMAIL e USER_PASSWORD nas variáveis do deploy.');
+    }
+    const user = repo.loginUser(email, password);
+    if (!user) throw new HttpError(401, 'E-mail ou senha não conferem');
+    return { token: repo.createSession(user.id), user: publicUser(user) };
+  });
+  on('GET', '/api/auth/me', ({ user }) => {
+    if (!user) throw new HttpError(401, 'Sessão inválida');
+    return publicUser(user);
+  });
+  on('POST', '/api/auth/logout', ({ user, token }) => {
+    if (user && token) repo.removeSession(token);
+    return { ok: true };
+  });
   on('GET', '/api/state', () => repo.getState());
   on('GET', '/api/summary', ({ query }) => summarizeMonth(scopeState(repo.getState(), scopeOf(query)), monthOf(query), todayISO()));
   on('GET', '/api/dashboard', ({ query }) => buildDashboard(repo.getState(), monthOf(query), scopeOf(query), todayISO()));
@@ -252,10 +279,14 @@ export function createApp(repo: Repository, options: AppOptions = {}) {
     }
 
     try {
-      // /api/health fica aberto para a checagem de saúde do provedor de nuvem.
-      if (options.apiToken && url.pathname !== '/api/health' && req.headers.authorization !== `Bearer ${options.apiToken}`) {
-        throw new HttpError(401, 'Não autorizado');
-      }
+      // Abertos: /api/health (checagem do provedor de nuvem) e /api/auth/login (entrada do app).
+      const open = url.pathname === '/api/health' || url.pathname === '/api/auth/login';
+      const bearer = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '').trim();
+      const user = bearer ? repo.sessionUser(bearer) : null;
+      const fixedToken = Boolean(options.apiToken) && bearer === options.apiToken;
+      // Havendo contas cadastradas no banco (ou API_TOKEN definido), tudo exige credencial.
+      const authRequired = Boolean(options.apiToken) || repo.countUsers() > 0;
+      if (!open && authRequired && !user && !fixedToken) throw new HttpError(401, 'Não autorizado');
       const candidates = routes.filter((r) => r.pattern.test(url.pathname));
       if (candidates.length === 0) throw new HttpError(404, 'Rota não encontrada');
       const route = candidates.find((r) => r.method === method);
@@ -265,13 +296,17 @@ export function createApp(repo: Repository, options: AppOptions = {}) {
       const match = url.pathname.match(route.pattern)!;
       const params = Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(match[i + 1])]));
       const body = method === 'POST' || method === 'PUT' ? await readJson(req) : undefined;
-      const result = await route.handler({ params, query: url.searchParams, body });
+      const result = await route.handler({
+        params, query: url.searchParams, body,
+        user: user ?? undefined,
+        token: user ? bearer : undefined,
+      });
 
       const headers: Record<string, string> =
         url.pathname === '/api/export'
           ? { 'Content-Disposition': `attachment; filename="fintrack-backup-${todayISO()}.json"` }
           : {};
-      const created = method === 'POST' && !/\/(import|parse)$/.test(url.pathname);
+      const created = method === 'POST' && !/\/(import|parse|auth\/login|auth\/logout)$/.test(url.pathname);
       send(res, created ? 201 : 200, result, headers);
     } catch (error) {
       if (error instanceof ValidationError) return send(res, 422, { error: error.message, fields: error.fields });
